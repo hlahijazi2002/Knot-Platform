@@ -1,0 +1,28 @@
+npm error code ELSPROBLEMS
+npm error extraneous: mongoos@0.0.1-security C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\mongoos
+npm error invalid: @opentelemetry/api@1.10.0 C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\inngest\node_modules\@opentelemetry\api
+npm error invalid: @opentelemetry/api@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@traceloop\instrumentation-anthropic\node_modules\@opentelemetry\api
+npm error invalid: @opentelemetry/core@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@traceloop\instrumentation-anthropic\node_modules\@opentelemetry\core
+npm error invalid: @opentelemetry/instrumentation@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@traceloop\instrumentation-anthropic\node_modules\@opentelemetry\instrumentation
+npm error invalid: @opentelemetry/semantic-conventions@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\semantic-conventions
+npm error invalid: braces@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\braces
+npm error invalid: fsevents@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\fsevents
+npm error invalid: iconv-lite@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\iconv-lite
+npm error invalid: es-errors@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\es-errors
+npm error invalid: object-inspect@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\object-inspect
+npm error invalid: es-module-lexer@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\es-module-lexer
+npm error invalid: @opentelemetry/api@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\api
+npm error invalid: whatwg-url@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\mongodb-connection-string-url\node_modules\whatwg-url
+npm error invalid: picomatch@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\picomatch
+npm error invalid: @opentelemetry/core@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\core
+npm error invalid: @opentelemetry/otlp-exporter-base@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\exporter-trace-otlp-grpc\node_modules\@opentelemetry\otlp-exporter-base
+npm error invalid: @opentelemetry/otlp-grpc-exporter-base@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\otlp-grpc-exporter-base
+npm error invalid: @opentelemetry/otlp-transformer@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\exporter-trace-otlp-grpc\node_modules\@opentelemetry\otlp-transformer
+npm error invalid: @opentelemetry/sdk-trace@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\@opentelemetry\sdk-trace
+npm error invalid: call-bind-apply-helpers@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\call-bind-apply-helpers
+npm error invalid: protobufjs@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\protobufjs
+npm error invalid: yargs@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\yargs
+npm error invalid: node-domexception@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\node-domexception
+npm error invalid: web-streams-polyfill@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\web-streams-polyfill
+npm error invalid: lru-cache@ C:\Users\deep\Downloads\Knot-Platform-main\backend\server\node_modules\lru-cache
+npm error A complete log of this run can be found in: C:\Users\deep\AppData\Local\npm-cache\_logs\2026-10-24T19_56_04_184Z-debug-0.log

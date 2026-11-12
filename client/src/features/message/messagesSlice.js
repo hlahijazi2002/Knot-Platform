@@ -24,7 +24,13 @@ const messagesSlice = createSlice({
       state.messages = action.payload;
     },
     addMessages: (state, action) => {
-      state.messages = [...state.messages, action.payload];
+      const exists = state.messages.some(
+        (message) => message._id === action.payload._id,
+      );
+
+      if (!exists) {
+        state.messages.push(action.payload);
+      }
     },
     resetMessages: (state) => {
       state.messages = [];

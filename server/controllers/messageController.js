@@ -1,33 +1,9 @@
 import fs from "fs";
 import imagekit from "../configs/imageKit.js";
 import Message from "../models/Message.js";
-import { response } from "express";
+import { io } from "../configs/socket.js";
 
-const connections = {};
-
-export const sseController = (req, res) => {
-  console.log("SSE ROUTE HIT:", req.params.userId);
-  const { userId } = req.params;
-  console.log("New client connected : ", userId);
-
-  // Set SSE headers
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("Access-Control-Allow-Origin", "*");
-
-  // Add the clients response object to the connections object
-
-  connections[userId] = res;
-  res.write("log: Connected to SSE stream\n\n");
-
-  res.on("close", () => {
-    // Remove the clients response object from the connections array
-    delete connections[userId];
-    console.log("Client disconnected");
-  });
-};
-
+// Send Message
 export const sendMessage = async (req, res) => {
   try {
     const { userId } = req.auth();
@@ -35,7 +11,7 @@ export const sendMessage = async (req, res) => {
     const image = req.file;
 
     let media_url = "";
-    let message_type = image ? "image" : "text";
+    const message_type = image ? "image" : "text";
 
     if (image) {
       const fileBuffer = fs.readFileSync(image.path);
@@ -67,46 +43,59 @@ export const sendMessage = async (req, res) => {
       media_url,
     });
 
-    res.json({ success: true, message });
-
+    // Get message with sender data
     const messageWithUserData = await Message.findById(message._id).populate(
       "from_user_id",
     );
 
-    if (connections[to_user_id]) {
-      connections[to_user_id].write(
-        `data: ${JSON.stringify(messageWithUserData)}\n\n`,
-      );
-    }
+    // Emit real-time message to recipient
+    io.to(to_user_id).emit("newMessage", messageWithUserData);
+
+    res.json({
+      success: true,
+      message: messageWithUserData,
+    });
   } catch (error) {
     console.log(error);
-    res.json({ success: false, message: error.message });
+    res.json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
+// Get Chat Messages
 export const getChatMessages = async (req, res) => {
   try {
     const { userId } = req.auth();
     const { to_user_id } = req.body;
+
     const messages = await Message.find({
       $or: [
         { from_user_id: userId, to_user_id },
         { from_user_id: to_user_id, to_user_id: userId },
       ],
-    }).sort({ created_at: -1 });
+    }).sort({ createdAt: -1 });
 
     await Message.updateMany(
       { from_user_id: to_user_id, to_user_id: userId },
       { seen: true },
     );
 
-    res.json({ success: true, messages });
+    res.json({
+      success: true,
+      messages,
+    });
   } catch (error) {
     console.log(error);
-    res.json({ success: false, message: error.message });
+    res.json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
+// Get User Recent Messages
 export const getUserRecentMessages = async (req, res) => {
   try {
     const { userId } = req.auth();
@@ -117,9 +106,15 @@ export const getUserRecentMessages = async (req, res) => {
       .populate("from_user_id to_user_id")
       .sort({ createdAt: -1 });
 
-    res.json({ success: true, messages });
+    res.json({
+      success: true,
+      messages,
+    });
   } catch (error) {
     console.log(error);
-    res.json({ success: false, message: error.message });
+    res.json({
+      success: false,
+      message: error.message,
+    });
   }
 };

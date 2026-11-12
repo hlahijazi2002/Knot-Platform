@@ -1,14 +1,44 @@
 import { useState } from "react";
-import { dummyUserData } from "../assets/assets";
 import { BadgeCheck, Heart, MessageCircle, Share2 } from "lucide-react";
 import moment from "moment";
 import DOMPurify from "dompurify";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import api from "../api/axios";
+import { useAuth } from "@clerk/clerk-react";
+import toast from "react-hot-toast";
 
 const Post = ({ post }) => {
-  const [likes, setLikes] = useState(post.like_count);
-  const currentUser = dummyUserData;
-  const handleLike = async () => {};
+  const { getToken } = useAuth();
+  const [likes, setLikes] = useState(
+    Array.isArray(post.likes_count) ? post.likes_count : [],
+  );
+  const currentUser = useSelector((state) => state.user.value);
+  const handleLike = async () => {
+    try {
+      const { data } = await api.post(
+        "/api/post/like",
+        { postId: post._id },
+        {
+          headers: { Authorization: `Bearer ${await getToken()}` },
+        },
+      );
+      if (data.success) {
+        toast.success(data.message);
+        setLikes((prev) => {
+          if (prev.includes(currentUser._id)) {
+            return prev.filter((id) => id !== currentUser._id);
+          } else {
+            return [...prev, currentUser._id];
+          }
+        });
+      } else {
+        toast(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
   const postWithHashtags = post.content
     ? post.content.replace(/(#\w+)/g, `<span class="text-indigo-600">$&</span>`)
     : "";
@@ -44,25 +74,26 @@ const Post = ({ post }) => {
           dangerouslySetInnerHTML={{ __html: cleanHTML }}
         />
       )}
-      <div>
-        {post.image_urls?.map((image, index) => {
-          return (
+      <div className="grid grid-cols-2 gap-2">
+        {Array.isArray(post.image_urls) &&
+          post.image_urls.map((img, index) => (
             <img
-              src={image}
-              alt=""
+              src={img}
               key={index}
-              className={`w-full h-48 object-cover rounded-lg ${post.image_urls.length === 1 && "col-span-2 h-auto"}`}
+              className={`w-full h-48 object-cover rounded-lg ${post.image_urls.length === 1 ? "col-span-2 h-auto" : ""}`}
             />
-          );
-        })}
+          ))}
       </div>
       <div className="flex items-center gap-4 text-gray-600 text-sm pt-2 border-t border-grey-300">
         <div className="flex items-center gap-1">
           <Heart
-            className={`w-4 h-4 cursor-pointer ${likes?.includes(currentUser._id) && "text-red-500 fill-red-500"}`}
-            onClick={handleLike}
+            className={`w-4 h-4 cursor-pointer ${Array.isArray(likes) && likes.includes(currentUser._id) ? "text-red-500 fill-red-500" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleLike();
+            }}
           />
-          <span>{likes?.length}</span>
+          <span>{Array.isArray(likes) ? likes?.length : 0}</span>
         </div>
         <div className="flex items-center gap-1">
           <MessageCircle className="w-4 h-4" />

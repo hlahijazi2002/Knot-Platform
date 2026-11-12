@@ -1,12 +1,15 @@
 import { NavLink } from "react-router-dom";
-import { menuItemsData, dummyUserData } from "../assets/assets";
+import { useSelector } from "react-redux";
+import { menuItemsData } from "../assets/assets";
 
 const MenuItems = ({ setSideBarOpen }) => {
+  const user = useSelector((state) => state.user.value);
+
   return (
     <div className="px-6 text-grey-600 space-y-1 font-medium  ">
       {menuItemsData.map(({ to, label, Icon }) => {
         const targetPath =
-          to === "/profile" ? `/profile/${dummyUserData._id}` : to;
+          to === "/profile" && user?._id ? `/profile/${user._id}` : to;
         return (
           <NavLink
             key={to}

@@ -1,17 +1,32 @@
-import { dummyPostsData, assets } from "../assets/assets";
+import { assets } from "../assets/assets";
 import Loading from "../components/Loading";
 import { useEffect, useState } from "react";
 import StoriesBar from "../components/StoriesBar";
 import "../index.css";
 import Post from "../components/Post";
 import RecentsMessages from "../components/RecentsMessages";
+import { useAuth } from "@clerk/clerk-react";
+import toast from "react-hot-toast";
+import api from "../api/axios";
 
 const Feed = () => {
   const [feeds, setFeeds] = useState([]);
   const [loading, setLoading] = useState(false);
+  const { getToken } = useAuth();
   const fetchFeeds = async () => {
-    setFeeds(dummyPostsData);
-
+    try {
+      setLoading(true);
+      const { data } = await api.get("/api/post/feed", {
+        headers: { Authorization: `Bearer ${await getToken()}` },
+      });
+      if (data.success) {
+        setFeeds(data.posts);
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
     setLoading(false);
   };
 

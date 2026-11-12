@@ -1,23 +1,47 @@
-import { useState } from "react";
-import { dummyConnectionsData } from "../assets/assets";
+import { useEffect, useState } from "react";
 import Loading from "../components/Loading";
 import { Search } from "lucide-react";
 import UserCard from "../components/UserCard";
+import { useAuth } from "@clerk/clerk-react";
+import { useDispatch } from "react-redux";
+import toast from "react-hot-toast";
+import api from "../api/axios.js";
+import { fetchUser } from "../features/user/userSlice.js";
+
 const Discover = () => {
   const [input, setInput] = useState("");
-  const [users, setUsers] = useState(dummyConnectionsData);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const { getToken } = useAuth();
+  const dispatch = useDispatch();
 
   const handleSearch = async (e) => {
     if (e.key === "Enter") {
-      setUsers([]);
-      setLoading(true);
-      setTimeout(() => {
-        setUsers(dummyConnectionsData);
+      try {
+        setUsers([]);
+        setLoading(true);
+        const { data } = await api.post(
+          "/api/user/discover",
+          { input },
+          {
+            headers: { Authorization: `Bearer ${await getToken()}` },
+          },
+        );
+        data.success ? setUsers(data.users) : toast.error(data.message);
         setLoading(false);
-      }, 1000);
+        setInput("");
+      } catch (error) {
+        toast.error(error.message);
+      }
+      setLoading(false);
     }
   };
+
+  useEffect(() => {
+    getToken().then((token) => {
+      dispatch(fetchUser);
+    });
+  }, [dispatch, getToken]);
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white ">
       <div className="max-w-6xl mx-auto p-6">

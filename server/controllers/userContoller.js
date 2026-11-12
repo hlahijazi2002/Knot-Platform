@@ -3,34 +3,51 @@ import User from "../models/User.js";
 import fs from "fs";
 import Connection from "../models/Connections.js";
 import Post from "../models/Post.js";
+import { clerkClient } from "@clerk/express";
+import { inngest } from "../inggest/index.js";
 // Get user data using userId
 export const getUserData = async (req, res) => {
   try {
     const { userId } = req.auth();
 
     if (!userId) {
-      return res.json({
-        success: false,
-        message: "User not found",
-      });
+      return res.json({ success: false, message: "Not authenticated" });
     }
 
-    const user = await User.findById(userId);
+    let user = await User.findById(userId);
 
     if (!user) {
-      return res.json({
-        success: false,
-        message: "User not found",
-      });
+      const clerkUser = await clerkClient.users.getUser(userId);
+      const email = clerkUser.emailAddresses[0]?.emailAddress || "";
+      let username = clerkUser.username || email.split("@")[0];
+
+      const taken = await User.findOne({ username });
+      if (taken) {
+        username = username + Math.floor(Math.random() * 10000);
+      }
+
+      try {
+        user = await User.create({
+          _id: userId,
+          email,
+          full_name:
+            `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
+            username,
+          username,
+          profile_picture: clerkUser.imageUrl,
+          bio: "Hey there! I am using knot",
+        });
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+        user = await User.findById(userId);
+        if (!user) throw err;
+      }
     }
 
     res.json({ success: true, user });
   } catch (error) {
     console.log(error);
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -104,7 +121,7 @@ export const updateUserData = async (req, res) => {
         transformation: [
           { quality: "auto" },
           { format: "webp" },
-          { width: "512" },
+          { width: "1280" },
         ],
       });
 
@@ -262,48 +279,86 @@ export const sendConnectionRequest = async (req, res) => {
   try {
     const { userId } = req.auth();
     const { id } = req.body;
+
+    if (userId === id) {
+      return res.json({
+        success: false,
+        message: "You cannot connect with yourself",
+      });
+    }
+
+    const toUser = await User.findById(id);
+
+    if (!toUser) {
+      return res.json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
     const last24Hours = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const connectionRequests = await Connection.find({
+
+    const requestCount = await Connection.countDocuments({
       from_user_id: userId,
       created_at: { $gt: last24Hours },
     });
-    if (!connectionRequests.length >= 20) {
+
+    if (requestCount >= 20) {
       return res.json({
         success: false,
         message:
           "You have sent more than 20 connection requests in the last 24 hours",
       });
     }
-    const connection = await Connection.findOne({
+
+    const existingConnection = await Connection.findOne({
       $or: [
         { from_user_id: userId, to_user_id: id },
-        { from_user_id: userId, to_user_id: id },
+        { from_user_id: id, to_user_id: userId },
       ],
     });
-    if (!connection) {
-      const newConnection = await Connection.create({
-        from_user_id: userId,
-        to_user_id: id,
-      });
 
-      await inngest.send({
-        name: "app/connection-request",
-        data: { connectionId: newConnection._id },
-      });
+    if (existingConnection) {
+      if (existingConnection.status === "accepted") {
+        return res.json({
+          success: true,
+          message: "You are already connected",
+        });
+      }
+
+      if (existingConnection.from_user_id === userId) {
+        return res.json({
+          success: true,
+          message: "Connection request already sent",
+        });
+      }
 
       return res.json({
-        success: true,
-        message: "Connection requuest sent successfully",
-      });
-    } else if (connection && connection.status === "accepted") {
-      return res.json({
-        success: true,
-        message: "Connection requests accepted",
+        success: false,
+        message: "This user has already sent you a connection request",
       });
     }
+
+    const newConnection = await Connection.create({
+      from_user_id: userId,
+      to_user_id: id,
+    });
+
+    await inngest.send({
+      name: "app/connection-request",
+      data: { connectionId: newConnection._id },
+    });
+
+    return res.json({
+      success: true,
+      message: "Connection request sent successfully",
+    });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Send Connection Request Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -312,27 +367,38 @@ export const sendConnectionRequest = async (req, res) => {
 export const getUserConnections = async (req, res) => {
   try {
     const { userId } = req.auth();
+
     const user = await User.findById(userId).populate(
-      "Connection followers following",
+      "connections followers following",
     );
-    const connections = user.connections;
-    const followers = user.followers;
-    const following = user.following;
-    const pendingConnections = (
-      await Connection.find({ to_user_id: userId, status: "pending" }).populate(
-        "from_user_id",
-      )
-    ).map((connection) => connection.from_user_id);
+
+    if (!user) {
+      return res.json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const pendingConnections = await Connection.find({
+      to_user_id: userId,
+      status: "pending",
+    }).populate("from_user_id");
+
     res.json({
       success: true,
-      connections,
-      followers,
-      following,
-      pendingConnections,
+      connections: user.connections,
+      followers: user.followers,
+      following: user.following,
+      pendingConnections: pendingConnections.map(
+        (connection) => connection.from_user_id,
+      ),
     });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Get User Connections Error:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -342,30 +408,54 @@ export const acceptConnectionRequest = async (req, res) => {
   try {
     const { userId } = req.auth();
     const { id } = req.body;
-    const connection = await Connection.find({
+
+    const connection = await Connection.findOne({
       from_user_id: id,
-      to_uer_id: userId,
+      to_user_id: userId,
+      status: "pending",
     });
 
     if (!connection) {
-      return res.json({ success: false, message: "connection not found" });
+      return res.json({
+        success: false,
+        message: "Connection request not found",
+      });
     }
+
     const user = await User.findById(userId);
-    user.connection.push(id);
-    await user.save();
     const toUser = await User.findById(id);
-    toUser.collection.push(userId);
+
+    if (!user || !toUser) {
+      return res.json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    if (!user.connections.includes(id)) {
+      user.connections.push(id);
+    }
+
+    if (!toUser.connections.includes(userId)) {
+      toUser.connections.push(userId);
+    }
+
+    await user.save();
     await toUser.save();
 
     connection.status = "accepted";
     await connection.save();
-    res.json({
+
+    return res.json({
       success: true,
-      message: "Connection accepted Successfully",
+      message: "Connection accepted successfully",
     });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Accept Connection Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 

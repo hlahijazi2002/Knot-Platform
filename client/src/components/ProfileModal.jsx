@@ -1,19 +1,56 @@
 import { useState } from "react";
-import { dummyUserData } from "../assets/assets";
 import { Pencil } from "lucide-react";
+import { useDispatch, useSelector } from "react-redux";
+import { useAuth } from "@clerk/clerk-react";
+import { updateUser } from "../features/user/userSlice";
+import toast from "react-hot-toast";
+
 const ProfileModal = ({ setShowEdit }) => {
-  const user = dummyUserData;
+  const dispatch = useDispatch();
+  const { getToken } = useAuth();
+  const user = useSelector((state) => state.user.value);
   const [editForm, setEditForm] = useState({
     username: user.username,
     bio: user.bio,
     location: user.location,
     profile_picture: null,
-    cover: null,
+    cover_photo: null,
     full_name: user.full_name,
   });
 
+  const profileSrc = editForm.profile_picture
+    ? URL.createObjectURL(editForm.profile_picture)
+    : user.profile_picture || null;
+
+  const coverSrc = editForm.cover_photo
+    ? URL.createObjectURL(editForm.cover_photo)
+    : user.cover_photo || null;
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    try {
+      const userData = new FormData();
+      const {
+        full_name,
+        username,
+        bio,
+        location,
+        profile_picture,
+        cover_photo,
+      } = editForm;
+
+      userData.append("username", username);
+      userData.append("bio", bio);
+      userData.append("location", location);
+      userData.append("full_name", full_name);
+      profile_picture && userData.append("profile", profile_picture);
+      cover_photo && userData.append("cover", cover_photo);
+      const token = await getToken();
+      await await dispatch(updateUser({ userData, token }));
+      setShowEdit(false);
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   return (
@@ -23,18 +60,23 @@ const ProfileModal = ({ setShowEdit }) => {
           <h1 className="text-2xl font-bold text-gray-900 mb-6">
             Edit Profile
           </h1>
-          <form onSubmit={handleSaveProfile} className="space-y-4">
+          <form
+            onSubmit={(e) =>
+              toast.promise(handleSaveProfile(e), { loading: "Saving" })
+            }
+            className="space-y-4"
+          >
             <div className="flex flex-col items-start gap-3">
               <label
                 htmlFor="profile_picture"
-                className="black text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-gray-700 mb-1 cursor-pointer"
               >
                 Profile Picture
                 <input
+                  id="profile_picture"
                   type="file"
                   accept="image/*"
                   hidden
-                  className="w-full p-3 border border-gray200 rounded-lg"
                   onChange={(e) =>
                     setEditForm({
                       ...editForm,
@@ -42,69 +84,68 @@ const ProfileModal = ({ setShowEdit }) => {
                     })
                   }
                 />
-                <div className="group/profile relative">
-                  <img
-                    src={
-                      editForm.profile_picture
-                        ? URL.createObjectURL(editForm.profile_picture)
-                        : user.profile_picture
-                    }
-                    className="w-24 h-24 rounded-full object-cover mt-2"
-                  />
+                <div className="group/profile relative w-24 h-24 mt-2">
+                  {profileSrc ? (
+                    <img
+                      src={profileSrc}
+                      alt=""
+                      className="w-24 h-24 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-24 h-24 rounded-full bg-gray-200" />
+                  )}
                   <div className="absolute hidden group-hover/profile:flex top-0 left-0 right-0 bottom-0 bg-black/20 rounded-full items-center justify-center">
                     <Pencil className="w-5 h-5 text-white" />
                   </div>
                 </div>
               </label>
             </div>
+
             <div className="flex flex-col items-start gap-3">
               <label
                 htmlFor="cover_photo"
-                accept="image/*"
-                id="cover_photo"
-                className="block text-sm font-medium text-gray-700 mb-1"
+                className="block text-sm font-medium text-gray-700 mb-1 cursor-pointer"
               >
-                cover Photo
+                Cover Photo
                 <input
                   id="cover_photo"
                   type="file"
-                  hidden
                   accept="image/*"
+                  hidden
                   onChange={(e) =>
                     setEditForm({
                       ...editForm,
                       cover_photo: e.target.files[0],
                     })
                   }
-                  className="w-full p-3 border-gray200 rounded-lg"
                 />
-                <div className="group/cover relative">
-                  <img
-                    src={
-                      editForm.cover_photo
-                        ? URL.createObjectURL(editForm.cover_photo)
-                        : user.cover_photo
-                    }
-                    alt=""
-                    className="w-80 h-40 rounded-lg bg-gradient-to-r from-indigo-200 via-purple-200 to-pink-200 object-cover"
-                  />
-                  <div className="absolute hidden group-hover/cover:flex top-0 left-0 right-0 bottom-0 bg-black/20 rounded-lg items-center justify-center ">
+                <div className="group/cover relative w-80 h-40 mt-2 rounded-lg bg-gradient-to-r from-indigo-200 via-purple-200 to-pink-200">
+                  {coverSrc && (
+                    <img
+                      src={coverSrc}
+                      alt=""
+                      className="w-80 h-40 rounded-lg object-cover"
+                    />
+                  )}
+                  <div className="absolute hidden group-hover/cover:flex top-0 left-0 right-0 bottom-0 bg-black/20 rounded-lg items-center justify-center">
                     <Pencil className="w-5 h-5 text-white" />
                   </div>
                 </div>
               </label>
             </div>
+
             <div>
               <label
                 className="block text-sm font-medium text-gray-700 mb-1"
-                htmlFor=""
+                htmlFor="full_name"
               >
                 Name
               </label>
               <input
+                id="full_name"
                 type="text"
-                className="w-full p-3 bordergray-200 rounded-lg"
-                placeholder="Please enter your name "
+                className="w-full p-3 border border-gray-200 rounded-lg"
+                placeholder="Please enter your name"
                 onChange={(e) =>
                   setEditForm({ ...editForm, full_name: e.target.value })
                 }
@@ -115,31 +156,33 @@ const ProfileModal = ({ setShowEdit }) => {
             <div>
               <label
                 className="block text-sm font-medium text-gray-700 mb-1"
-                htmlFor=""
+                htmlFor="username"
               >
                 UserName
               </label>
               <input
+                id="username"
                 type="text"
-                className="w-full p-3 bordergray-200 rounded-lg"
-                placeholder="Please enter your username "
+                className="w-full p-3 border border-gray-200 rounded-lg"
+                placeholder="Please enter your username"
                 onChange={(e) =>
                   setEditForm({ ...editForm, username: e.target.value })
                 }
-                value={editForm.full_name}
+                value={editForm.username}
               />
             </div>
 
             <div>
               <label
                 className="block text-sm font-medium text-gray-700 mb-1"
-                htmlFor=""
+                htmlFor="bio"
               >
                 Bio
               </label>
               <textarea
-                className="w-full p-3 bordergray-200 rounded-lg"
-                placeholder="Please enter your username "
+                id="bio"
+                className="w-full p-3 border border-gray-200 rounded-lg"
+                placeholder="Please enter your bio"
                 onChange={(e) =>
                   setEditForm({ ...editForm, bio: e.target.value })
                 }
@@ -150,13 +193,15 @@ const ProfileModal = ({ setShowEdit }) => {
             <div>
               <label
                 className="block text-sm font-medium text-gray-700 mb-1"
-                htmlFor=""
+                htmlFor="location"
               >
                 Location
               </label>
-              <textarea
-                className="w-full p-3 bordergray-200 rounded-lg"
-                placeholder="Please enter your location "
+              <input
+                id="location"
+                type="text"
+                className="w-full p-3 border border-gray-200 rounded-lg"
+                placeholder="Please enter your location"
                 onChange={(e) =>
                   setEditForm({ ...editForm, location: e.target.value })
                 }
@@ -166,15 +211,15 @@ const ProfileModal = ({ setShowEdit }) => {
 
             <div className="justify-end flex space-x-3 pt-6">
               <button
-                onClick={(e) => setShowEdit(false)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 transition-colors cursor-pointer "
+                type="button"
+                onClick={() => setShowEdit(false)}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={(e) => setShowEdit(false)}
                 type="submit"
-                className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg hover:from-indigo-600 hover:to-purple-700 transition cursor-pointer "
+                className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg hover:from-indigo-600 hover:to-purple-700 transition cursor-pointer"
               >
                 Save Changes
               </button>

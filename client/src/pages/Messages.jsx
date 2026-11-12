@@ -1,9 +1,10 @@
 import { Eye, MessageSquare } from "lucide-react";
-import { dummyConnectionsData } from "../assets/assets";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 
 const Messages = () => {
   const navigate = useNavigate();
+  const { connections } = useSelector((state) => state.connections);
   return (
     <div className="relative min-h-screen lg-slate-50">
       <div className="mx-auto max-w-6xl p-6">
@@ -12,7 +13,7 @@ const Messages = () => {
           <p>Talk to your friends and family</p>
         </div>
         <div className="flex flex-col gap-3">
-          {dummyConnectionsData.map((user) => {
+          {connections.map((user) => {
             return (
               <div
                 key={user._id}

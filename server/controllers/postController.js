@@ -7,17 +7,25 @@ export const addPost = async (req, res) => {
   try {
     const { userId } = req.auth();
     const { content, post_type } = req.body;
+
     let image_urls = [];
-    if (imageKit.length) {
+
+    if (req.files && req.files.length > 0) {
       image_urls = await Promise.all(
-        imageKit.map(async (image) => {
+        req.files.map(async (image) => {
           const fileBuffer = fs.readFileSync(image.path);
+
           const response = await imageKit.upload({
             file: fileBuffer,
             fileName: image.originalname,
             folder: "posts",
           });
-          const url = imageKit.url({
+
+          fs.unlink(image.path, (error) => {
+            if (error) console.log("File cleanup error:", error);
+          });
+
+          return imageKit.url({
             path: response.filePath,
             transformation: [
               { quality: "auto" },
@@ -25,54 +33,111 @@ export const addPost = async (req, res) => {
               { width: "1200" },
             ],
           });
-          return url;
         }),
       );
     }
+
     await Post.create({
       user: userId,
       content,
       image_urls,
       post_type,
     });
-    res.json({ success: true, message: "Post Created succesfully" });
+
+    return res.json({
+      success: true,
+      message: "Post Created successfully",
+    });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Add Post Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
 //Get post
+
 export const getFeedPosts = async (req, res) => {
   try {
     const { userId } = req.auth();
+
     const user = await User.findById(userId);
-    const userIds = [userId, ...user.connections, user.following];
-    const posts = await PostRouter.find({ user: { $in: userIds } })
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const userIds = [userId, ...user.connections, ...user.following];
+
+    const posts = await Post.find({
+      user: { $in: userIds },
+    })
       .populate("user")
       .sort({ createdAt: -1 });
-    res.json({ success: true, posts });
+
+    return res.json({
+      success: true,
+      posts,
+    });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Get Feed Posts Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
 // Like post
+
 export const likePost = async (req, res) => {
   try {
     const { userId } = req.auth();
     const { postId } = req.body;
+
     const post = await Post.findById(postId);
-    if (postId.likes_count.includes(userId)) {
-      post.likes_count = post.likes_count.filter((user) => user !== userId);
+
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found",
+      });
+    }
+
+    if (!Array.isArray(post.likes_count)) {
+      post.likes_count = [];
+    }
+
+    const alreadyLiked = post.likes_count.includes(userId);
+
+    if (alreadyLiked) {
+      post.likes_count = post.likes_count.filter((id) => id !== userId);
     } else {
       post.likes_count.push(userId);
-      await post.save();
-      res.json({ success: true, message: "Post liked" });
     }
+
+    await post.save();
+
+    return res.json({
+      success: true,
+      message: alreadyLiked
+        ? "Post unliked successfully"
+        : "Post liked successfully",
+      isLiked: !alreadyLiked,
+    });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.log("Like Post Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };

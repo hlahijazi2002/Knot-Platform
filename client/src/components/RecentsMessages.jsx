@@ -1,16 +1,55 @@
 import { useEffect, useState } from "react";
-import { dummyRecentMessagesData } from "../assets/assets";
 import { Link } from "react-router-dom";
 import moment from "moment";
+import { useAuth, useUser } from "@clerk/clerk-react";
+import api from "../api/axios.js";
+import toast from "react-hot-toast";
 
 const RecentsMessages = () => {
   const [messages, setMessages] = useState([]);
+  const { user } = useUser();
+  const { getToken } = useAuth();
+
   const fetchRecentMessages = async () => {
-    setMessages(dummyRecentMessagesData);
+    try {
+      const { data } = await api.get("/api/message/recent-messages", {
+        headers: { Authorization: `Bearer ${await getToken()}` },
+      });
+      console.log("Recent Messages Response:", data);
+      if (data.success) {
+        const groupedMessages = data.messages.reduce((acc, message) => {
+          const senderId = message.from_user_id._id;
+          if (
+            !acc[senderId] ||
+            new Date(message.createdAt) > new Date(acc[senderId].createdAt)
+          ) {
+            acc[senderId] = message;
+          }
+          return acc;
+        }, {});
+        const sortedMessages = Object.values(groupedMessages).sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+        );
+        setMessages(sortedMessages);
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
   useEffect(() => {
-    fetchRecentMessages();
-  }, []);
+    if (user) {
+      fetchRecentMessages();
+
+      const interval = setInterval(fetchRecentMessages, 3000);
+
+      return () => {
+        clearInterval(interval);
+      };
+    }
+  }, [user]);
+
   return (
     <div className="bg-white max-w-xs p-4 min-h-20 rounded-md shadow text-xs text-state-800">
       <h3 className="font-semibold text-slate-800 mb-4">Recent Messages</h3>
